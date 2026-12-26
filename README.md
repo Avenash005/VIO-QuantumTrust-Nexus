@@ -1,6 +1,6 @@
 # VIO — QuantumTrust Nexus
 
-VIO is a local banking migration simulator. It checks whether five synthetic services can change capability modes without breaking a declared dependency, then exercises payments against a SQLite ledger. **Classical, hybrid and post-quantum are simulation labels and provide no PQC protection.** VIO v2 Phase 1 adds a tamper-evident audit trail to the ledger.
+VIO is a local banking migration simulator. It checks whether five synthetic services can change capability modes without breaking a declared dependency, then exercises payments against a SQLite ledger. **Classical, hybrid and post-quantum are simulation labels and provide no PQC protection.** VIO v2 adds a tamper-evident audit trail and an optional protected ledger mode with independent approvals and balance verification.
 
 ## Run locally
 
@@ -50,6 +50,28 @@ ledger = Ledger(database_path, checkpoint=checkpoint)
 head = ledger.verify_audit()
 ```
 
-An anchored ledger checks the signed prefix on open, read and posting. Later entries receive local consistency checks until a new checkpoint covers them. Compare `head` with `checkpoint.verify()` when the entire current history must match the retained checkpoint. The signed chain covers posted transfers and their order. An independent change to account balances or opening balances is outside the attested data.
+An anchored ledger checks the signed prefix on open, read and posting. Later entries receive consistency checks until a new checkpoint covers them. Compare `head` with `checkpoint.verify()` when the entire current history must match the retained checkpoint. A Phase 1 checkpoint covers posted transfers and their order. Protected mode also attests balances.
 
 New databases and v1 databases with no posted transfers can start an audit chain. A v1 database with posted transfers is rejected and left intact because it has no original audit trail. Preserve it as legacy data and use a fresh database for Phase 1.
+
+## Protected ledger mode
+
+Create a fresh database with a trusted `Authorization` configuration. Supply the stable ledger ID, authoritative opening balances and the ordered policy history from outside SQLite. The latest policy is active. It names three distinct Ed25519 public keys held by independent approvers. The operator must verify that the three private keys are under separate control.
+
+```python
+from vio.authorization import ApprovalPolicy, Authorization
+from vio.ledger import Ledger, Transfer
+
+policy = ApprovalPolicy(version=1, approvers=trusted_approver_public_keys)
+authorization = Authorization("synthetic-ledger-1", {"a": 100, "b": 25}, (policy,))
+ledger = Ledger(new_database_path, authorization=authorization)
+transfer = Transfer("payment-001", "a", "b", 10)
+```
+
+Each approver reviews the same transfer and can use `sign_approval(authorization.ledger_id, policy.version, transfer, signer_id, approver_private_key)` in their own signing environment. Pass the returned `Approval` objects to `ledger.submit(transfer, approvals=(first_approval, second_approval))`, or to `submit_payment` with the same keyword. The ledger rejects a submission if any supplied approval is invalid, repeated, unknown or revoked, or if fewer than two distinct approvers signed. Each signature binds the ledger ID, policy version, signer ID, transaction ID, sender, recipient and amount. Evidence commits atomically with the transfer. `replay()` only looks up already posted transactions and cannot post a new one.
+
+Protected mode verifies current balances by applying every approved transfer in order to the trusted opening balances. A protected checkpoint signs the chain head and the derived balance digest. A sequence-zero checkpoint can attest the opening balances before the first transfer. Use the same signing and independent retention procedure described above, and pass both `authorization` and `checkpoint` when reopening. Legacy checkpoints cannot anchor protected ledgers.
+
+Before changing approvers or revoking a key, retain a fresh protected checkpoint that covers every posting under the old version. Install a new, higher policy version and keep the prior policies for historical verification. Retire writers using old configuration before activating the new version. The ledger rejects superseded-policy records beyond the retained checkpoint and requires the active policy for new submissions.
+
+Keep the policy history, opening balances, checkpoint and verification keys under trusted external control, and keep private keys in their separate signing environments. Trusted application configuration must always supply authorization for a protected ledger. The SQLite mode marker is a guard against accidental legacy opens. Protected mode requires a fresh or previously protected database and leaves legacy databases intact. Approval signatures authorize the transfer payload. They do not establish posting order or completeness for an uncheckpointed suffix.

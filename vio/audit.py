@@ -17,10 +17,12 @@ class AuditVerificationError(ValueError):
 class AuditHead:
     sequence: int
     digest: str
+    balance_digest: str | None = None
 
 
 GENESIS = AuditHead(0, "0" * 64)
 CHECKPOINT_DOMAIN = "vio.audit.checkpoint.v1"
+BALANCE_CHECKPOINT_DOMAIN = "vio.audit.checkpoint.v2"
 
 
 def _encode(values: list[object]) -> bytes:
@@ -28,18 +30,34 @@ def _encode(values: list[object]) -> bytes:
 
 
 def record_digest(sequence: int, transaction_id: str, sender: str, recipient: str,
-                  amount: int, previous_digest: str) -> str:
-    record = ["vio.audit.transfer.v1", sequence, transaction_id, sender, recipient, amount, previous_digest]
+                  amount: int, previous_digest: str, evidence: bytes | None = None) -> str:
+    domain = "vio.audit.transfer.v1" if evidence is None else "vio.audit.approved-transfer.v1"
+    record = [domain, sequence, transaction_id, sender, recipient, amount, previous_digest]
+    if evidence is not None:
+        record.append(evidence.hex())
     return hashlib.sha256(_encode(record)).hexdigest()
+
+
+def balance_digest(ledger_id: str, balances: dict[str, int]) -> str:
+    return hashlib.sha256(_encode(["vio.audit.balances.v1", ledger_id, sorted(balances.items())])).hexdigest()
+
+
+def _is_digest(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{64}", value))
 
 
 def _checkpoint_payload(ledger_id: str, head: AuditHead) -> list[object]:
     if (not isinstance(ledger_id, str) or not ledger_id
             or type(head.sequence) is not int or head.sequence < 0
-            or not isinstance(head.digest, str) or not re.fullmatch(r"[0-9a-f]{64}", head.digest)
-            or (head.sequence == 0 and head != GENESIS)):
+            or not _is_digest(head.digest)):
         raise AuditVerificationError("Invalid checkpoint fields")
-    return [CHECKPOINT_DOMAIN, ledger_id, head.sequence, head.digest]
+    if head.balance_digest is None:
+        if head.sequence == 0 and head != GENESIS:
+            raise AuditVerificationError("Invalid checkpoint genesis")
+        return [CHECKPOINT_DOMAIN, ledger_id, head.sequence, head.digest]
+    if not _is_digest(head.balance_digest) or (head.sequence == 0 and head.digest != head.balance_digest):
+        raise AuditVerificationError("Invalid checkpoint balance digest")
+    return [BALANCE_CHECKPOINT_DOMAIN, ledger_id, head.sequence, head.digest, head.balance_digest]
 
 
 def sign_checkpoint(head: AuditHead, ledger_id: str, private_key: Ed25519PrivateKey) -> bytes:
@@ -58,10 +76,11 @@ class TrustedCheckpoint:
 
     def verify(self) -> AuditHead:
         try:
-            (domain, ledger_id, sequence, digest), signature_hex = json.loads(self.content)
-            head = AuditHead(sequence, digest)
+            fields, signature_hex = json.loads(self.content)
+            _, ledger_id, sequence, digest, *balances = fields
+            head = AuditHead(sequence, digest, *balances)
             payload = _checkpoint_payload(ledger_id, head)
-            if domain != CHECKPOINT_DOMAIN or ledger_id != self.ledger_id:
+            if fields != payload or ledger_id != self.ledger_id:
                 raise AuditVerificationError("Checkpoint domain or ledger ID does not match")
             if (not isinstance(signature_hex, str) or not re.fullmatch(r"[0-9a-f]{128}", signature_hex)
                     or self.content != _encode([payload, signature_hex])):
