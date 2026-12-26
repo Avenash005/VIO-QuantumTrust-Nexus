@@ -27,6 +27,19 @@
 - Kept historical verification under the original policies. Bundled policy activation compares the external active version, the recorded policy history and the successor checkpoint. Rotation requires an operator-controlled write pause.
 - Added a standalone ML-KEM-768 demonstration and primitive benchmark. The 13 focused tests and all 76 tests passed on Windows, and the v1 simulator demo still completes.
 
+## Focused pre-V3 security audit
+
+Reviewed posting and replay, hybrid signature and checkpoint verification, policy rotation, balance reconstruction, concurrency, SQLite recovery and key custody at `c43dbd82fd6d30a6bb65f4fa3d1e05eedb3bc00a`.
+
+- **High, with database schema write access.** A view could impersonate the accounts table and present checkpoint-consistent balances while concealing changed storage. Ledger verification now requires ordinary storage tables at the ledger object names before querying them.
+- **Medium, with malformed identifiers.** An explicit Unicode surrogate pair and the corresponding scalar produced identical signed JSON. Canonical encoding now rejects surrogates and preserves existing bytes for valid identifiers. This applies to both legacy and bundled signatures.
+- **Medium, with a preexisting database trigger.** A policy change could alter balances after verification and still commit. Activation now verifies the ledger again inside its write transaction and rolls back if the history or balances changed.
+- Four regression cases reproduced the defects at the base commit. All 81 tests passed after the fixes, including hybrid downgrade, rollback and concurrency coverage and a new test that exits a writer process before commit and verifies recovery on reopen. Physical power loss was outside the test scope.
+
+The latest checkpoint, ledger ID, opening balances, policy history, external version source and signing keys still require independent trusted custody. Checkpoints cannot establish completeness for later entries or detect a rollback of the independently retained checkpoint itself. Rotation still requires draining active writers and retiring old binaries before resuming writes. Crash durability depends on SQLite, its journal and the filesystem honoring writes and locks.
+
+The audit ran with SQLite 3.50.4 and PyCA 50.0.2. The ledger uses raw signature APIs, and the separate demo uses ML-KEM. The OpenSSL December fixes reviewed concern other entry points. The ledger's schema checks operate after SQLite opens a file and do not certify the native parser. Use a maintained, patched runtime for integration and keep arbitrary external SQLite files out of the ledger process. [SQLite vulnerability notes](https://sqlite.org/cves.html) · [OpenSSL December advisory](https://openssl-library.org/news/secadv/20261201.txt)
+
 ## Limitations
 
 - Migration capability labels model interoperability only. They provide no PQC protection.

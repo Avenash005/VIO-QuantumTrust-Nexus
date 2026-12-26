@@ -13,6 +13,7 @@ from .authorization import Approval, ApprovalError, Authorization, verify_approv
 
 
 MAX_AMOUNT = 2**63 - 1
+LEDGER_TABLES = {"accounts", "transfers", "audit_records", "approval_evidence", "signature_policy"}
 
 
 class RejectedTransaction(ValueError):
@@ -70,6 +71,7 @@ class Ledger:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
+                self._require_ordinary_tables(db)
                 if authorization is not None and db.execute(
                     "SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1"
                 ).fetchone() is not None:
@@ -97,7 +99,10 @@ class Ledger:
                     db.execute("""INSERT INTO signature_policy VALUES (1, ?, ?)
                         ON CONFLICT(id) DO UPDATE SET version = excluded.version, fingerprint = excluded.fingerprint
                         """, (version, authorization.fingerprint(version)))
-                self._check_policy(db, configuring=False)
+                    if self._verify(db) != head:
+                        raise AuditVerificationError("Signature policy activation changed the ledger history")
+                else:
+                    self._check_policy(db, configuring=False)
             if authorization is None:
                 db.executemany("INSERT INTO accounts VALUES (?, ?) ON CONFLICT(id) DO NOTHING",
                                balances.items())
@@ -138,6 +143,12 @@ class Ledger:
             except ApprovalError as error:
                 raise AuditVerificationError(str(error)) from error
 
+    def _require_ordinary_tables(self, db: sqlite3.Connection) -> None:
+        # Read schema metadata without querying or resolving a substitute view or virtual table.
+        for name, kind, root_page in db.execute("SELECT name, type, rootpage FROM main.sqlite_schema"):
+            if name.lower() in LEDGER_TABLES and (kind != "table" or not root_page or root_page < 1):
+                raise AuditVerificationError(f"Ledger object {name} must be an ordinary table")
+
     def _check_policy(self, db: sqlite3.Connection, *, configuring: bool) -> None:
         auth = self._authorization
         self._assert_active_policy()
@@ -165,6 +176,7 @@ class Ledger:
         expected = dict(auth.opening_balances) if auth is not None else None
         last_policy = 0
         try:
+            self._require_ordinary_tables(db)
             if db.execute("PRAGMA user_version").fetchone()[0] != self._version or (
                 auth is None and db.execute(
                     "SELECT 1 FROM sqlite_schema WHERE name = 'approval_evidence' COLLATE NOCASE"

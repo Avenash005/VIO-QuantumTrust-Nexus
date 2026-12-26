@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 
 import pytest
@@ -157,3 +159,47 @@ def test_version_change_before_commit_rolls_back(tmp_path):
 
 def test_ml_kem_establishes_same_secret():
     assert key_establishment_demo() == (32, 1088)
+
+
+@pytest.mark.parametrize("mode", [None, SignatureMode.HYBRID])
+def test_signing_rejects_surrogate_ledger_identity(tmp_path, mode):
+    head = Ledger(tmp_path / "ledger.db").verify_audit()
+    kwargs = {} if mode is None else {"policy_version": 1}
+    keys = PROVIDERS[Algorithm.ED25519].generate() if mode is None else keys_for(mode)
+    with pytest.raises(ValueError, match="Unicode scalar"):
+        sign_checkpoint(head, "bank-\ud83d\ude00", keys, **kwargs)
+    with pytest.raises(ValueError, match="Unicode scalar"):
+        sign_approval("bank-\ud83d\ude00", 1, Transfer("t1", "a", "b", 5), "risk", keys)
+    assert sign_checkpoint(head, "bank-\U0001f600", keys, **kwargs)
+
+
+def test_policy_activation_rolls_back_if_storage_changes_balances(tmp_path):
+    path = tmp_path / "ledger.db"
+    first, _ = make_policy(1, SignatureMode.CLASSICAL)
+    active = [1]
+    auth = Authorization("bank", {"a": 30}, (first,), lambda: active[0])
+    Ledger(path, authorization=auth)
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""CREATE TRIGGER change_balance_on_policy_update AFTER UPDATE ON signature_policy
+            BEGIN UPDATE accounts SET balance = 31 WHERE id = 'a'; END;""")
+    next_policy, _ = make_policy(2, SignatureMode.HYBRID)
+    active[0] = 2
+    with pytest.raises(AuditVerificationError, match="Current balances"):
+        Ledger(path, authorization=replace(auth, policies=(first, next_policy)))
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT version FROM signature_policy").fetchone() == (1,)
+        assert db.execute("SELECT balance FROM accounts").fetchone() == (30,)
+
+
+def test_checkpoint_verification_rejects_a_view_at_a_ledger_table_name(tmp_path):
+    path = tmp_path / "ledger.db"
+    policy, _ = make_policy(1, SignatureMode.HYBRID)
+    auth = Authorization("bank", {"a": 30}, (policy,), lambda: 1)
+    ledger = Ledger(path, authorization=auth)
+    checkpoint = retained(auth, ledger.verify_audit())
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""ALTER TABLE accounts RENAME TO account_storage;
+            UPDATE account_storage SET balance = 31;
+            CREATE VIEW accounts AS SELECT id, 30 AS balance FROM account_storage;""")
+    with pytest.raises(AuditVerificationError, match="ordinary table"):
+        Ledger(path, authorization=auth, checkpoint=checkpoint)

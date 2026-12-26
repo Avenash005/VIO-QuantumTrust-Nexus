@@ -30,6 +30,14 @@ SUITES = {
 
 
 def encode(values: list[object]) -> bytes:
+    text = json.dumps(values, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    if text.isascii():
+        return text.encode("ascii")
+    # An explicit surrogate pair and a single non-BMP scalar otherwise get the same JSON escapes.
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise ValueError("Authenticated records require Unicode scalar values") from error
     return json.dumps(values, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii")
 
 

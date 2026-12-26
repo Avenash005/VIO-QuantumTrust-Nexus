@@ -1,6 +1,8 @@
 import hashlib
 import json
 import sqlite3
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
@@ -153,6 +155,36 @@ def test_audit_insert_failure_rolls_back_balances_and_transfer(journal, failure,
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DROP TRIGGER fail_audit")
     assert ledger.submit(transfer) == Outcome.POSTED
+
+
+def test_process_exit_before_commit_keeps_previous_snapshot(journal):
+    path, ledger = journal
+    head, balances = ledger.verify_audit(), ledger.balances()
+    child = subprocess.run([sys.executable, "-c", """
+import os
+import sqlite3
+import sys
+from pathlib import Path
+from vio.ledger import Ledger, Transfer
+
+class InterruptedConnection(sqlite3.Connection):
+    def execute(self, sql, parameters=()):
+        result = super().execute(sql, parameters)
+        if sql.startswith("INSERT INTO audit_records"):
+            os._exit(23)
+        return result
+
+class InterruptedLedger(Ledger):
+    def _connect(self):
+        return sqlite3.connect(self._path, factory=InterruptedConnection)
+
+InterruptedLedger(Path(sys.argv[1])).submit(Transfer("t3", "a", "b", 5))
+""", str(path)], capture_output=True, text=True, timeout=15)
+    assert child.returncode == 23, child.stderr
+    reopened = Ledger(path)
+    assert reopened.verify_audit() == head
+    assert reopened.balances() == balances
+    assert reopened.submit(Transfer("t3", "a", "b", 5)) == Outcome.POSTED
 
 
 def test_concurrent_distinct_and_duplicate_writes_share_one_chain(journal):
