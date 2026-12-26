@@ -1,2 +1,2 @@
 networkx>=3.4,<4
-cryptography>=44
+cryptography>=50.0.2

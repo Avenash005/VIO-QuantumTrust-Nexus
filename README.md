@@ -1,6 +1,6 @@
 # VIO — QuantumTrust Nexus
 
-VIO is a local banking migration simulator. It checks whether five synthetic services can change capability modes without breaking a declared dependency, then exercises payments against a SQLite ledger. **Classical, hybrid and post-quantum are simulation labels and provide no PQC protection.** VIO v2 adds a tamper-evident audit trail and an optional protected ledger mode with independent approvals and balance verification.
+VIO is a local banking migration simulator. The service capability labels in `python -m vio` simulate interoperability. Separately, the protected ledger can use real Ed25519 and ML-DSA-65 for transaction approvals and checkpoints, with an independent ML-KEM-768 key establishment demo.
 
 ## Run locally
 
@@ -75,3 +75,18 @@ Protected mode verifies current balances by applying every approved transfer in 
 Before changing approvers or revoking a key, retain a fresh protected checkpoint that covers every posting under the old version. Install a new, higher policy version and keep the prior policies for historical verification. Retire writers using old configuration before activating the new version. The ledger rejects superseded-policy records beyond the retained checkpoint and requires the active policy for new submissions.
 
 Keep the policy history, opening balances, checkpoint and verification keys under trusted external control, and keep private keys in their separate signing environments. Trusted application configuration must always supply authorization for a protected ledger. The SQLite mode marker is a guard against accidental legacy opens. Protected mode requires a fresh or previously protected database and leaves legacy databases intact. Approval signatures authorize the transfer payload. They do not establish posting order or completeness for an uncheckpointed suffix.
+
+## Real signature policies and key establishment
+
+Phase 3 uses PyCA `cryptography` 50.0.2 or newer. Ed25519, ML-DSA-65 and ML-KEM-768 were exercised on 64-bit Windows 11 with CPython 3.14.0 and PyCA's OpenSSL 4.0.3 backend. A backend without the requested algorithm fails the operation. FIPS 203 and 204 specify the algorithms. This prototype carries no FIPS certification or production readiness claim. [PyCA release notes](https://cryptography.io/en/50.0.2/changelog/)
+
+Use `SignatureKeys(mode, public_keys_by_algorithm)` for each authority in a new `ApprovalPolicy`. The classical suite requires Ed25519, hybrid requires Ed25519 and ML-DSA-65 from **each** counted authority, and post-quantum requires ML-DSA-65. Two of the three authorities must still approve. Pass a mapping of private keys by `Algorithm` to `sign_approval` to produce a signature bundle. For checkpoints, pass the checkpoint authority's key mapping and `policy_version` to `sign_checkpoint`. Supply `CheckpointPolicy(version, signature_keys)` as the trusted key configuration to `TrustedCheckpoint`. Activating a new policy on a populated ledger requires a checkpoint with the successor version and suite. A historical checkpoint can be verified separately under its original trusted configuration.
+
+For bundled policies, `Authorization.active_version` must retrieve the current version from a trusted source outside SQLite on each call. The ledger checks it during verification and immediately before committing a posting. SQLite also records the activated version and a fingerprint of its trusted policy history to reject stale or changed configurations. Neither check coordinates an external version flip with an in-flight SQLite commit. Pause and drain writers, verify the old history and sign its exact head under the successor checkpoint configuration, advance the external version, activate the successor with that checkpoint, then resume writers. Retire older binaries and keep the prior policies for history verification. Historic Ed25519 evidence keeps its original security properties.
+
+```powershell
+python -m vio.pqc_demo
+python -m vio.pqc_demo --benchmark
+```
+
+The ML-KEM demo establishes a shared secret in memory. It performs no application-message encryption or peer authentication. The benchmark times individual operations with pre-generated keys and reports raw public-key and private-seed sizes. It excludes ledger, serialization and network overhead. [PyCA ML-KEM documentation](https://cryptography.io/en/50.0.2/hazmat/primitives/asymmetric/mlkem/)

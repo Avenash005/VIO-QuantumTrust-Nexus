@@ -21,6 +21,12 @@
 - Protected verification replays approved transactions from externally trusted opening balances and compares the result with the current SQLite balances. Protected checkpoints authenticate the derived balances as well as the audit prefix.
 - Policy rotation preserves earlier approvals inside a retained checkpoint and requires the active policy for new submissions. Protected mode rejects legacy posting paths and preserves the legacy demonstration and all existing tests.
 
+## VIO v2 Phase 3
+
+- Added PyCA Ed25519 and ML-DSA-65 signature suites for approvals and checkpoints. Hybrid requires both signatures from each authority. Bundles bind algorithm IDs, key IDs and policy versions.
+- Kept historical verification under the original policies. Bundled policy activation compares the external active version, the recorded policy history and the successor checkpoint. Rotation requires an operator-controlled write pause.
+- Added a standalone ML-KEM-768 demonstration and primitive benchmark. The 13 focused tests and all 76 tests passed on Windows, and the v1 simulator demo still completes.
+
 ## Limitations
 
 - Migration capability labels model interoperability only. They provide no PQC protection.
@@ -31,4 +37,4 @@
 - V1 databases containing posted transfers require separate archival handling. Phase 1 leaves those databases intact.
 - Protected mode starts with a fresh database and does not retrofit approvals to past legacy postings. Operators must retire writers with outdated policies when rotating keys.
 
-Work ends at VIO v2 Phase 2.
+Work ends at VIO v2 Phase 3.

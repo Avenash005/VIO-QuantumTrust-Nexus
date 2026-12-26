@@ -3,10 +3,13 @@
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
+from .signatures import SignatureKeys, encode as _encode, read_signatures, sign_bundle, signature_rows, verify_bundle
 
 
 class AuditVerificationError(ValueError):
@@ -23,10 +26,6 @@ class AuditHead:
 GENESIS = AuditHead(0, "0" * 64)
 CHECKPOINT_DOMAIN = "vio.audit.checkpoint.v1"
 BALANCE_CHECKPOINT_DOMAIN = "vio.audit.checkpoint.v2"
-
-
-def _encode(values: list[object]) -> bytes:
-    return json.dumps(values, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii")
 
 
 def record_digest(sequence: int, transaction_id: str, sender: str, recipient: str,
@@ -60,10 +59,28 @@ def _checkpoint_payload(ledger_id: str, head: AuditHead) -> list[object]:
     return [BALANCE_CHECKPOINT_DOMAIN, ledger_id, head.sequence, head.digest, head.balance_digest]
 
 
-def sign_checkpoint(head: AuditHead, ledger_id: str, private_key: Ed25519PrivateKey) -> bytes:
+def sign_checkpoint(head: AuditHead, ledger_id: str, private_key: Ed25519PrivateKey | Mapping,
+                    *, policy_version: int | None = None) -> bytes:
     """Sign a verified head for retention outside the database's trust domain."""
     payload = _checkpoint_payload(ledger_id, head)
+    if isinstance(private_key, Mapping):
+        if type(policy_version) is not int or policy_version < 1:
+            raise ValueError("A checkpoint signature bundle requires a positive policy version")
+        fields = ["vio.audit.checkpoint.signatures.v1", policy_version, payload]
+        return _encode([fields, signature_rows(sign_bundle(private_key, fields))])
+    if policy_version is not None or not isinstance(private_key, Ed25519PrivateKey):
+        raise ValueError("Legacy checkpoints require an Ed25519 key and no policy version")
     return _encode([payload, private_key.sign(_encode(payload)).hex()])
+
+
+@dataclass(frozen=True)
+class CheckpointPolicy:
+    version: int
+    keys: SignatureKeys
+
+    def __post_init__(self) -> None:
+        if type(self.version) is not int or self.version < 1 or not isinstance(self.keys, SignatureKeys):
+            raise ValueError("Invalid trusted checkpoint policy")
 
 
 @dataclass(frozen=True)
@@ -72,20 +89,34 @@ class TrustedCheckpoint:
 
     content: bytes
     ledger_id: str
-    public_key: Ed25519PublicKey
+    public_key: Ed25519PublicKey | CheckpointPolicy
 
     def verify(self) -> AuditHead:
         try:
-            fields, signature_hex = json.loads(self.content)
-            _, ledger_id, sequence, digest, *balances = fields
+            fields, signatures = json.loads(self.content)
+            if isinstance(self.public_key, CheckpointPolicy):
+                domain, version, payload = fields
+                if (domain != "vio.audit.checkpoint.signatures.v1" or type(version) is not int
+                        or version != self.public_key.version):
+                    raise AuditVerificationError("Checkpoint signature policy version does not match")
+            else:
+                payload = fields
+            _, ledger_id, sequence, digest, *balances = payload
             head = AuditHead(sequence, digest, *balances)
-            payload = _checkpoint_payload(ledger_id, head)
-            if fields != payload or ledger_id != self.ledger_id:
+            if payload != _checkpoint_payload(ledger_id, head) or ledger_id != self.ledger_id:
                 raise AuditVerificationError("Checkpoint domain or ledger ID does not match")
-            if (not isinstance(signature_hex, str) or not re.fullmatch(r"[0-9a-f]{128}", signature_hex)
-                    or self.content != _encode([payload, signature_hex])):
+            if isinstance(self.public_key, CheckpointPolicy):
+                bundle = read_signatures(signatures)
+                canonical = signature_rows(bundle)
+                verify_bundle(self.public_key.keys, fields, bundle)
+            elif isinstance(self.public_key, Ed25519PublicKey) and isinstance(signatures, str):
+                signature = bytes.fromhex(signatures)
+                canonical = signature.hex()
+                self.public_key.verify(signature, _encode(fields))
+            else:
+                raise AuditVerificationError("Checkpoint signature format does not match its trusted policy")
+            if self.content != _encode([fields, canonical]):
                 raise AuditVerificationError("Malformed checkpoint encoding")
-            self.public_key.verify(bytes.fromhex(signature_hex), _encode(payload))
         except AuditVerificationError:
             raise
         except InvalidSignature as error:

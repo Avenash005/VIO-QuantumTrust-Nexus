@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from .audit import GENESIS, AuditHead, AuditVerificationError, TrustedCheckpoint, balance_digest, record_digest
+from .audit import (GENESIS, AuditHead, AuditVerificationError, CheckpointPolicy, TrustedCheckpoint,
+                    balance_digest, record_digest)
 from .authorization import Approval, ApprovalError, Authorization, verify_approvals, verify_evidence
 
 
@@ -36,6 +37,11 @@ class Ledger:
                  *, checkpoint: TrustedCheckpoint | None = None, authorization: Authorization | None = None):
         self._path = path
         self._authorization = authorization
+        if authorization is not None and authorization.active.bundled and checkpoint is not None:
+            policy = checkpoint.public_key
+            if (not isinstance(policy, CheckpointPolicy) or policy.version != authorization.active.version
+                    or policy.keys.mode != authorization.active.mode):
+                raise AuditVerificationError("Checkpoint must use the active signature suite and policy version")
         self._anchor = checkpoint.verify() if checkpoint is not None else None
         balances = opening_balances if opening_balances is not None else {}
         if authorization is not None:
@@ -76,7 +82,22 @@ class Ledger:
                     ) STRICT""")
                     db.executemany("INSERT INTO accounts VALUES (?, ?)", balances.items())
                 db.execute(f"PRAGMA user_version = {self._version}")
-            self._verify(db)
+            head = self._verify(db, configuring=True)
+            if authorization is not None and authorization.active.bundled:
+                db.execute("""CREATE TABLE IF NOT EXISTS signature_policy (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    version INTEGER NOT NULL,
+                    fingerprint TEXT NOT NULL
+                ) STRICT""")
+                recorded = db.execute("SELECT version FROM signature_policy WHERE id = 1").fetchone()
+                version = authorization.active.version
+                if recorded != (version,):
+                    if head.sequence and self._anchor != head:
+                        raise AuditVerificationError("Policy activation requires a checkpoint of the complete ledger")
+                    db.execute("""INSERT INTO signature_policy VALUES (1, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET version = excluded.version, fingerprint = excluded.fingerprint
+                        """, (version, authorization.fingerprint(version)))
+                self._check_policy(db, configuring=False)
             if authorization is None:
                 db.executemany("INSERT INTO accounts VALUES (?, ?) ON CONFLICT(id) DO NOTHING",
                                balances.items())
@@ -110,7 +131,33 @@ class Ledger:
         db.execute("PRAGMA foreign_keys = ON")
         return db
 
-    def _verify(self, db: sqlite3.Connection) -> AuditHead:
+    def _assert_active_policy(self) -> None:
+        if self._authorization is not None:
+            try:
+                self._authorization.assert_active()
+            except ApprovalError as error:
+                raise AuditVerificationError(str(error)) from error
+
+    def _check_policy(self, db: sqlite3.Connection, *, configuring: bool) -> None:
+        auth = self._authorization
+        self._assert_active_policy()
+        has_policy = db.execute("SELECT 1 FROM sqlite_schema WHERE name = 'signature_policy' COLLATE NOCASE").fetchone()
+        if not has_policy:
+            if auth is not None and auth.active.bundled and not configuring:
+                raise AuditVerificationError("Missing recorded signature policy")
+            return
+        if auth is None or not auth.active.bundled:
+            raise AuditVerificationError("Legacy authorization cannot open a signature-policy ledger")
+        rows = db.execute("SELECT id, version, fingerprint FROM signature_policy").fetchall()
+        if len(rows) != 1 or rows[0][0] != 1:
+            raise AuditVerificationError("Invalid recorded signature policy")
+        _, version, fingerprint = rows[0]
+        if (version > auth.active.version or (not configuring and version != auth.active.version)
+                or not any(policy.version == version for policy in auth.policies)
+                or fingerprint != auth.fingerprint(version)):
+            raise AuditVerificationError("Recorded signature policy is newer or its trusted history differs")
+
+    def _verify(self, db: sqlite3.Connection, *, configuring: bool = False) -> AuditHead:
         head = self._genesis
         seen = set()
         auth = self._authorization
@@ -124,6 +171,7 @@ class Ledger:
                 ).fetchone() is not None
             ):
                 raise AuditVerificationError("Database schema does not match the configured ledger mode")
+            self._check_policy(db, configuring=configuring)
             evidence_by_sequence = {}
             if auth is not None:
                 evidence_rows = db.execute("SELECT sequence, evidence FROM approval_evidence").fetchall()
@@ -245,6 +293,7 @@ class Ledger:
             verified = self._verify(db)
             if (verified.sequence, verified.digest) != (sequence, digest):
                 raise AuditVerificationError("Audit append did not produce the expected head")
+            self._assert_active_policy()
         return Outcome.POSTED
 
     def replay(self, transaction_id: str) -> Outcome:
