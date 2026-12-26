@@ -1,4 +1,4 @@
-"""Atomic transfers and idempotent replay using a local SQLite file."""
+"""Atomic transfers, idempotent replay and audit verification in SQLite."""
 
 import sqlite3
 from collections.abc import Mapping
@@ -6,6 +6,8 @@ from contextlib import closing
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+
+from .audit import GENESIS, AuditHead, AuditVerificationError, TrustedCheckpoint, record_digest
 
 
 MAX_AMOUNT = 2**63 - 1
@@ -29,8 +31,10 @@ class Transfer:
 
 
 class Ledger:
-    def __init__(self, path: Path, opening_balances: Mapping[str, int] | None = None):
+    def __init__(self, path: Path, opening_balances: Mapping[str, int] | None = None,
+                 *, checkpoint: TrustedCheckpoint | None = None):
         self._path = path
+        self._anchor = checkpoint.verify() if checkpoint is not None else GENESIS
         balances = opening_balances if opening_balances is not None else {}
         for account, balance in balances.items():
             if not isinstance(account, str) or not account or type(balance) is not int or not (
@@ -39,27 +43,86 @@ class Ledger:
                 raise ValueError("Invalid opening balance or account")
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("""CREATE TABLE IF NOT EXISTS accounts (
-                id TEXT PRIMARY KEY NOT NULL,
-                balance INTEGER NOT NULL CHECK(balance >= 0)
-            ) STRICT""")
-            db.execute("""CREATE TABLE IF NOT EXISTS transfers (
-                id TEXT PRIMARY KEY NOT NULL,
-                sender TEXT NOT NULL REFERENCES accounts(id),
-                recipient TEXT NOT NULL REFERENCES accounts(id),
-                amount INTEGER NOT NULL CHECK(amount > 0),
-                CHECK(sender <> recipient)
-            ) STRICT""")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                self._initialize_audit(db)
+            elif version != 2:
+                raise AuditVerificationError("Unsupported ledger schema version")
+            self._verify(db)
             db.executemany("INSERT INTO accounts VALUES (?, ?) ON CONFLICT(id) DO NOTHING",
                            balances.items())
+
+    def _initialize_audit(self, db: sqlite3.Connection) -> None:
+        db.execute("""CREATE TABLE IF NOT EXISTS accounts (
+            id TEXT PRIMARY KEY NOT NULL,
+            balance INTEGER NOT NULL CHECK(balance >= 0)
+        ) STRICT""")
+        db.execute("""CREATE TABLE IF NOT EXISTS transfers (
+            id TEXT PRIMARY KEY NOT NULL,
+            sender TEXT NOT NULL REFERENCES accounts(id),
+            recipient TEXT NOT NULL REFERENCES accounts(id),
+            amount INTEGER NOT NULL CHECK(amount > 0),
+            CHECK(sender <> recipient)
+        ) STRICT""")
+        if db.execute("SELECT 1 FROM transfers LIMIT 1").fetchone() is not None:
+            raise AuditVerificationError("Existing v1 transactions have no verifiable audit history")
+        db.execute("""CREATE TABLE audit_records (
+            sequence INTEGER PRIMARY KEY CHECK(sequence > 0),
+            transaction_id TEXT NOT NULL UNIQUE REFERENCES transfers(id),
+            sender TEXT NOT NULL,
+            recipient TEXT NOT NULL,
+            amount INTEGER NOT NULL CHECK(amount > 0),
+            previous_digest TEXT NOT NULL,
+            digest TEXT NOT NULL
+        ) STRICT""")
+        db.execute("PRAGMA user_version = 2")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self._path)
         db.execute("PRAGMA foreign_keys = ON")
         return db
 
+    def _verify(self, db: sqlite3.Connection) -> AuditHead:
+        head = GENESIS
+        seen = set()
+        try:
+            rows = db.execute("""SELECT a.sequence, a.transaction_id, a.sender, a.recipient,
+                       a.amount, a.previous_digest, a.digest, t.sender, t.recipient, t.amount
+                FROM audit_records AS a LEFT JOIN transfers AS t ON t.id = a.transaction_id
+                ORDER BY a.sequence""")
+            for sequence, transaction_id, sender, recipient, amount, previous, digest, *transfer in rows:
+                if type(sequence) is not int or sequence != head.sequence + 1 or previous != head.digest:
+                    raise AuditVerificationError("Audit sequence or previous digest does not match")
+                if (any(not isinstance(value, str) or not value for value in (transaction_id, sender, recipient))
+                        or sender == recipient or type(amount) is not int or amount <= 0):
+                    raise AuditVerificationError("Invalid audited transfer")
+                if (transaction_id in seen or transfer != [sender, recipient, amount]
+                        or type(transfer[2]) is not int):
+                    raise AuditVerificationError("Audit record is duplicated or differs from its transfer")
+                if digest != record_digest(sequence, transaction_id, sender, recipient, amount, previous):
+                    raise AuditVerificationError("Audit record digest does not match")
+                head = AuditHead(sequence, digest)
+                seen.add(transaction_id)
+                if sequence == self._anchor.sequence and head != self._anchor:
+                    raise AuditVerificationError("Audit history differs from the trusted checkpoint")
+            if head.sequence != db.execute("SELECT COUNT(*) FROM transfers").fetchone()[0]:
+                raise AuditVerificationError("Transfers are missing audit records")
+        except sqlite3.DatabaseError as error:
+            raise AuditVerificationError("Unable to read the audit history") from error
+        if head.sequence < self._anchor.sequence:
+            raise AuditVerificationError("Audit history ends before the trusted checkpoint")
+        return head
+
+    def verify_audit(self) -> AuditHead:
+        """Verify a single database snapshot and return its current audit head."""
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN")
+            return self._verify(db)
+
     def balances(self) -> dict[str, int]:
-        with closing(self._connect()) as db:
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN")
+            self._verify(db)
             return dict(db.execute("SELECT id, balance FROM accounts ORDER BY id"))
 
     def submit(self, transfer: Transfer) -> Outcome:
@@ -74,6 +137,7 @@ class Ledger:
 
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            head = self._verify(db)
             previous = db.execute("SELECT sender, recipient, amount FROM transfers WHERE id = ?",
                                   (transaction_id,)).fetchone()
             if previous is not None:
@@ -91,12 +155,20 @@ class Ledger:
                 raise RejectedTransaction("Recipient is unknown or would exceed the balance limit")
             db.execute("INSERT INTO transfers VALUES (?, ?, ?, ?)",
                        (transaction_id, sender, recipient, amount))
+            sequence = head.sequence + 1
+            digest = record_digest(sequence, transaction_id, sender, recipient, amount, head.digest)
+            db.execute("INSERT INTO audit_records VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       (sequence, transaction_id, sender, recipient, amount, head.digest, digest))
+            if self._verify(db) != AuditHead(sequence, digest):
+                raise AuditVerificationError("Audit append did not produce the expected head")
         return Outcome.POSTED
 
     def replay(self, transaction_id: str) -> Outcome:
-        with closing(self._connect()) as db:
-            row = db.execute("SELECT id, sender, recipient, amount FROM transfers WHERE id = ?",
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN")
+            self._verify(db)
+            row = db.execute("SELECT 1 FROM transfers WHERE id = ?",
                              (transaction_id,)).fetchone()
         if row is None:
             raise RejectedTransaction("Unknown transaction ID")
-        return self.submit(Transfer(*row))
+        return Outcome.DUPLICATE
