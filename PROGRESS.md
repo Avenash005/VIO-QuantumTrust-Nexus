@@ -50,4 +50,11 @@ The audit ran with SQLite 3.50.4 and PyCA 50.0.2. The ledger uses raw signature 
 - V1 databases containing posted transfers require separate archival handling. Phase 1 leaves those databases intact.
 - Protected mode starts with a fresh database and does not retrofit approvals to past legacy postings. Operators must retire writers with outdated policies when rotating keys.
 
-Work ends at VIO v2 Phase 3.
+## VIO V3.1
+
+- Added three independent protected bank ledgers with classical, hybrid and post-quantum approval and checkpoint policies. Synthetic customers and prefunded reserves are configurable per bank.
+- Added authorized intrabank payments and recoverable interbank settlement. Verified ledger postings drive the prepared, in-transit and settled states. Reconciliation counts held funds once and stops on inconsistent, orphaned or rolled-back settlement history.
+- The coordinator admits one outstanding settlement at a time. Each posting remains local to its SQLite ledger. Gateway migration gates new routes while independently retained bank checkpoints anchor verified history.
+- All 12 focused tests and all 93 tests passed. The CLI demo rejected an unsigned payment, recovered an interruption with 75 units in transit, and reconciled 2,400 units before and after settlement.
+
+Work ends at VIO V3.1.

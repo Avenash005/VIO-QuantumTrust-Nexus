@@ -90,3 +90,20 @@ python -m vio.pqc_demo --benchmark
 ```
 
 The ML-KEM demo establishes a shared secret in memory. It performs no application-message encryption or peer authentication. The benchmark times individual operations with pre-generated keys and reports raw public-key and private-seed sizes. It excludes ledger, serialization and network overhead. [PyCA ML-KEM documentation](https://cryptography.io/en/50.0.2/hazmat/primitives/asymmetric/mlkem/)
+
+## V3.1 synthetic banking network
+
+```powershell
+python -m vio.banking_demo
+python -m pytest -q tests/test_banking.py
+```
+
+The demo runs Cedar, Maple and Pine with classical, hybrid and post-quantum signature policies. It uses separate SQLite ledgers, independent approvers and checkpoint keys, and a separate settlement database. The demo generates ephemeral keys and databases. A persistent installation supplies each `Bank` with its own protected `Authorization`, externally retained `TrustedCheckpoint`, database path and simulated `Migration` object. Configure synthetic customers and opening balances in `Authorization.opening_balances`, including a prefunded `RESERVE` account for each bank. The coordinator receives public trust configuration only. Approvers and checkpoint signers retain their private keys outside it.
+
+For a local payment, submit the approved `Transfer` through `submit_intrabank`. For an interbank payment, `legs(payment)` gives each bank the exact payload to approve. Both leg IDs commit to the same settlement ID, banks, ledger identities, customers and amount. `prepare` verifies both banks' approvals and liquidity and persists the instruction and approval evidence before posting. `advance` performs at most one leg. `recover` resumes from verified postings using the saved approval evidence. The same settlement ID and payload can be retried. Reusing the ID for a different payment fails.
+
+The source leg moves funds from the sender to its bank's reserve. The destination leg pays the recipient from its own prefunded reserve. Between legs, reconciliation counts the collected amount as funds in transit and subtracts it from available reserves. Settlement becomes complete after both matching postings verify. The coordinator can catch up when a ledger committed just before an interruption. It stops on a credit without a debit, an untracked reserve posting, or a rollback behind recorded progress.
+
+Classical and post-quantum banks cannot settle directly. A hybrid bank can settle with either while each bank enforces its full signature suite. The simulated gateways also gate admission. An accepted intent can finish after a simulated migration. Keep real signing policies stable during settlement and finish outstanding work before rotating them.
+
+Each leg is atomic in its own database. The coordinator serializes network writes and allows one outstanding settlement at a time. There is no distributed commit across the SQLite files. Route all payment writes through a single coordinator database per network and restrict direct ledger writes and database administration to trusted operators. Operators retain and advance each bank's checkpoints independently. Rolling back all uncheckpointed state can erase evidence, and unavailable liquidity, evidence or a bank database can delay recovery. Recovery stops on inconsistent state and leaves it for operator review. The sandbox uses one synthetic currency and prefunded balances.

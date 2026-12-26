@@ -257,6 +257,15 @@ class Ledger:
             self._verify(db)
             return dict(db.execute("SELECT id, balance FROM accounts ORDER BY id"))
 
+    def verified_snapshot(self) -> tuple[dict[str, int], dict[str, Transfer]]:
+        """Read the balances and posted transfers from the same verified snapshot."""
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN")
+            self._verify(db)
+            balances = dict(db.execute("SELECT id, balance FROM accounts ORDER BY id"))
+            rows = db.execute("SELECT id, sender, recipient, amount FROM transfers ORDER BY id")
+            return balances, {row[0]: Transfer(*row) for row in rows}
+
     def submit(self, transfer: Transfer, *, approvals: Sequence[Approval] = ()) -> Outcome:
         transaction_id, sender, recipient, amount = (
             transfer.transaction_id, transfer.sender, transfer.recipient, transfer.amount
