@@ -57,4 +57,11 @@ The audit ran with SQLite 3.50.4 and PyCA 50.0.2. The ledger uses raw signature 
 - The coordinator admits one outstanding settlement at a time. Each posting remains local to its SQLite ledger. Gateway migration gates new routes while independently retained bank checkpoints anchor verified history.
 - All 12 focused tests and all 93 tests passed. The CLI demo rejected an unsigned payment, recovered an interruption with 75 units in transit, and reconciled 2,400 units before and after settlement.
 
-Work ends at VIO V3.1.
+## VIO V3.2
+
+- The fixed experiment runner recorded eight prevention cases, two detection cases, one recovery case and one unsupported trust rollback. The 11 supported scenarios behaved as expected. Each case reconciled 750 synthetic units, and the interrupted case counted 20 of those units in transit before recovery. No new engine defect was confirmed.
+- The 100-transaction posting workloads completed on Windows 11 x64 with an Intel Core i7-13650HX, Python 3.14.0, SQLite 3.50.4 and PyCA 50.0.2. Throughput was 28.83 classical, 10.31 hybrid and 13.63 post-quantum transactions per second. The 30-second budget limited the 1,000-transaction workloads to 323, 181 and 205 postings respectively. The 10,000-transaction workloads were unrun.
+- Posting verifies the existing history before and after each append, so total verification work grows quadratically over a workload. Hybrid and post-quantum approval evidence also uses more storage. Across four compatible routes, median settlement recovery was 21.30–23.55 ms with five trials per route, excluding coordinator reopen time.
+- The JSON reports include workload counts, latency percentiles, storage growth, verification measurements and reconciliation. The three focused tests and all 96 tests passed. Benchmark execution remains separate from the suite.
+
+Work ends at VIO V3.2.

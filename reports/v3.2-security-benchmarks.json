@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "report_type": "security_benchmarks",
+  "runtime": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "architecture": "AMD64",
+    "processor": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logical_cpus": 20,
+    "python": "3.14.0",
+    "sqlite": "3.50.4",
+    "cryptography": "50.0.2",
+    "crypto_backend": "OpenSSL 4.0.3 29 Sep 2026"
+  },
+  "methodology": {
+    "posting": "One writer, fresh protected bank per case, two signers, alternating one-unit intrabank transfers. Timing includes approval generation and audited Ledger.submit. Setup and final verification are separate.",
+    "latency": "Nearest-rank percentiles over completed operations only, measured using perf_counter_ns.",
+    "verification": "One final verify_audit call over the completed history.",
+    "storage": "Main SQLite database file growth with connections closed, excluding temporary journal space.",
+    "recovery": "Fresh three-bank sandbox per trial; stop after verified debit, time coordinator reopen and then recovery separately. Trials use one in-transit settlement and tiny histories.",
+    "budget": "Per posting case, checked between transactions; skip larger sizes for a policy after a partial run.",
+    "posting_budget_seconds": 30.0,
+    "requested_sizes": [
+      100,
+      1000,
+      10000
+    ]
+  },
+  "posting_workloads": [
+    {
+      "policy": "classical",
+      "requested_transactions": 100,
+      "posted_transactions": 100,
+      "status": "completed",
+      "elapsed_seconds": 3.4681889,
+      "throughput_transactions_per_second": 28.833492893077423,
+      "posting_latency_ms": {
+        "p50": 33.2593,
+        "p95": 65.2542,
+        "p99": 67.518
+      },
+      "verification_ms": 24.4861,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 110592,
+        "growth_bytes": 73728
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 100,
+          "bob": 100
+        }
+      }
+    },
+    {
+      "policy": "classical",
+      "requested_transactions": 1000,
+      "posted_transactions": 323,
+      "status": "partial_time_budget",
+      "elapsed_seconds": 30.1785253,
+      "throughput_transactions_per_second": 10.70297493960051,
+      "posting_latency_ms": {
+        "p50": 96.4152,
+        "p95": 169.4691,
+        "p99": 204.5324
+      },
+      "verification_ms": 87.7131,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 290816,
+        "growth_bytes": 253952
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 99,
+          "bob": 101
+        }
+      }
+    },
+    {
+      "policy": "classical",
+      "requested_transactions": 10000,
+      "posted_transactions": 0,
+      "status": "not_run_after_time_budget",
+      "smaller_workload_that_hit_budget": 1000
+    },
+    {
+      "policy": "hybrid",
+      "requested_transactions": 100,
+      "posted_transactions": 100,
+      "status": "completed",
+      "elapsed_seconds": 9.6966866,
+      "throughput_transactions_per_second": 10.312801075781907,
+      "posting_latency_ms": {
+        "p50": 98.6849,
+        "p95": 174.3815,
+        "p99": 188.7441
+      },
+      "verification_ms": 77.1929,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 1490944,
+        "growth_bytes": 1454080
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 100,
+          "bob": 100
+        }
+      }
+    },
+    {
+      "policy": "hybrid",
+      "requested_transactions": 1000,
+      "posted_transactions": 181,
+      "status": "partial_time_budget",
+      "elapsed_seconds": 30.1135189,
+      "throughput_transactions_per_second": 6.010589483117498,
+      "posting_latency_ms": {
+        "p50": 170.0708,
+        "p95": 294.6284,
+        "p99": 327.41
+      },
+      "verification_ms": 141.8308,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 2674688,
+        "growth_bytes": 2637824
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 99,
+          "bob": 101
+        }
+      }
+    },
+    {
+      "policy": "hybrid",
+      "requested_transactions": 10000,
+      "posted_transactions": 0,
+      "status": "not_run_after_time_budget",
+      "smaller_workload_that_hit_budget": 1000
+    },
+    {
+      "policy": "post-quantum",
+      "requested_transactions": 100,
+      "posted_transactions": 100,
+      "status": "completed",
+      "elapsed_seconds": 7.3348726,
+      "throughput_transactions_per_second": 13.63350196430133,
+      "posting_latency_ms": {
+        "p50": 70.2495,
+        "p95": 128.3997,
+        "p99": 136.9548
+      },
+      "verification_ms": 50.52,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 1425408,
+        "growth_bytes": 1388544
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 100,
+          "bob": 100
+        }
+      }
+    },
+    {
+      "policy": "post-quantum",
+      "requested_transactions": 1000,
+      "posted_transactions": 205,
+      "status": "partial_time_budget",
+      "elapsed_seconds": 30.1474243,
+      "throughput_transactions_per_second": 6.799917563770116,
+      "posting_latency_ms": {
+        "p50": 129.4355,
+        "p95": 285.1594,
+        "p99": 325.9419
+      },
+      "verification_ms": 145.4458,
+      "storage": {
+        "main_database_before_bytes": 36864,
+        "main_database_after_bytes": 2899968,
+        "growth_bytes": 2863104
+      },
+      "reconciliation": {
+        "opening_total": 300,
+        "closing_total": 300,
+        "funds_in_transit": 0,
+        "balances": {
+          "@vio-settlement-reserve": 100,
+          "alice": 99,
+          "bob": 101
+        }
+      }
+    },
+    {
+      "policy": "post-quantum",
+      "requested_transactions": 10000,
+      "posted_transactions": 0,
+      "status": "not_run_after_time_budget",
+      "smaller_workload_that_hit_budget": 1000
+    }
+  ],
+  "settlement_recovery_workloads": [
+    {
+      "source_policy": "classical",
+      "destination_policy": "hybrid",
+      "trials": 5,
+      "coordinator_reopen_ms": {
+        "p50": 5.5269,
+        "p95": 6.7189,
+        "p99": 6.7189
+      },
+      "settlement_recovery_ms": {
+        "p50": 21.2977,
+        "p95": 23.1973,
+        "p99": 23.1973
+      },
+      "last_trial_reconciliation": {
+        "interrupted": {
+          "phases": {
+            "settlement": "in_transit"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 430,
+          "available_reserves": 300,
+          "funds_in_transit": 20,
+          "total_funds": 750
+        },
+        "settled": {
+          "phases": {
+            "settlement": "settled"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 80,
+              "alice": 100,
+              "bob": 70
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 450,
+          "available_reserves": 300,
+          "funds_in_transit": 0,
+          "total_funds": 750
+        }
+      }
+    },
+    {
+      "source_policy": "hybrid",
+      "destination_policy": "classical",
+      "trials": 5,
+      "coordinator_reopen_ms": {
+        "p50": 10.3033,
+        "p95": 15.5673,
+        "p99": 15.5673
+      },
+      "settlement_recovery_ms": {
+        "p50": 23.3774,
+        "p95": 30.2225,
+        "p99": 30.2225
+      },
+      "last_trial_reconciliation": {
+        "interrupted": {
+          "phases": {
+            "settlement": "in_transit"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 430,
+          "available_reserves": 300,
+          "funds_in_transit": 20,
+          "total_funds": 750
+        },
+        "settled": {
+          "phases": {
+            "settlement": "settled"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 80,
+              "alice": 100,
+              "bob": 70
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 450,
+          "available_reserves": 300,
+          "funds_in_transit": 0,
+          "total_funds": 750
+        }
+      }
+    },
+    {
+      "source_policy": "hybrid",
+      "destination_policy": "post-quantum",
+      "trials": 5,
+      "coordinator_reopen_ms": {
+        "p50": 7.8681,
+        "p95": 12.7157,
+        "p99": 12.7157
+      },
+      "settlement_recovery_ms": {
+        "p50": 23.5547,
+        "p95": 24.3844,
+        "p99": 24.3844
+      },
+      "last_trial_reconciliation": {
+        "interrupted": {
+          "phases": {
+            "settlement": "in_transit"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 430,
+          "available_reserves": 300,
+          "funds_in_transit": 20,
+          "total_funds": 750
+        },
+        "settled": {
+          "phases": {
+            "settlement": "settled"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 80,
+              "alice": 100,
+              "bob": 70
+            }
+          },
+          "customer_funds": 450,
+          "available_reserves": 300,
+          "funds_in_transit": 0,
+          "total_funds": 750
+        }
+      }
+    },
+    {
+      "source_policy": "post-quantum",
+      "destination_policy": "hybrid",
+      "trials": 5,
+      "coordinator_reopen_ms": {
+        "p50": 10.0481,
+        "p95": 12.2122,
+        "p99": 12.2122
+      },
+      "settlement_recovery_ms": {
+        "p50": 21.8967,
+        "p95": 27.1405,
+        "p99": 27.1405
+      },
+      "last_trial_reconciliation": {
+        "interrupted": {
+          "phases": {
+            "settlement": "in_transit"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            }
+          },
+          "customer_funds": 430,
+          "available_reserves": 300,
+          "funds_in_transit": 20,
+          "total_funds": 750
+        },
+        "settled": {
+          "phases": {
+            "settlement": "settled"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 80,
+              "alice": 100,
+              "bob": 70
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            }
+          },
+          "customer_funds": 450,
+          "available_reserves": 300,
+          "funds_in_transit": 0,
+          "total_funds": 750
+        }
+      }
+    }
+  ]
+}

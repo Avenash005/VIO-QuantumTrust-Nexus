@@ -107,3 +107,14 @@ The source leg moves funds from the sender to its bank's reserve. The destinatio
 Classical and post-quantum banks cannot settle directly. A hybrid bank can settle with either while each bank enforces its full signature suite. The simulated gateways also gate admission. An accepted intent can finish after a simulated migration. Keep real signing policies stable during settlement and finish outstanding work before rotating them.
 
 Each leg is atomic in its own database. The coordinator serializes network writes and allows one outstanding settlement at a time. There is no distributed commit across the SQLite files. Route all payment writes through a single coordinator database per network and restrict direct ledger writes and database administration to trusted operators. Operators retain and advance each bank's checkpoints independently. Rolling back all uncheckpointed state can erase evidence, and unavailable liquidity, evidence or a bank database can delay recovery. Recovery stops on inconsistent state and leaves it for operator review. The sandbox uses one synthetic currency and prefunded balances.
+
+## V3.2 controlled experiments and benchmarks
+
+```powershell
+python -m vio.security_experiments --output reports/v3.2-security-experiments.json
+python -m vio.security_benchmarks --output reports/v3.2-security-benchmarks.json --budget-seconds 30
+```
+
+Both commands create fresh temporary synthetic databases. The fixed experiments record expected behavior, observed results, and financial reconciliation for prevention, detection, recovery and unsupported threats. The checkpoint rollback cases distinguish an older ledger rejected by the latest retained checkpoint from an older ledger accepted with its older trusted checkpoint. Backup restoration in the runner is part of the test fixture. It is separate from ledger recovery.
+
+The benchmark is separate from Pytest. It requests 100, 1,000 and 10,000 postings per policy and stops each case at its time budget between transactions. Larger cases for that policy are marked unrun after a partial run. Use `--sizes` and `--budget-seconds` to select a longer run. Posting timings cover generation of two approvals and the audited bank ledger write. The report includes throughput, nearest-rank latency percentiles, closed main SQLite file growth, and a separately timed full history verification. Recovery is timed separately over fresh three-bank sandboxes on compatible routes, with coordinator reopen measured separately from settling the outstanding leg. Partial figures apply only to completed postings, and unrun cases have no measured latency or throughput.

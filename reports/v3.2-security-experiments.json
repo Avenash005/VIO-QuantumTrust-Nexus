@@ -1,0 +1,789 @@
+{
+  "schema_version": 1,
+  "report_type": "security_experiments",
+  "runtime": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "architecture": "AMD64",
+    "processor": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logical_cpus": 20,
+    "python": "3.14.0",
+    "sqlite": "3.50.4",
+    "cryptography": "50.0.2",
+    "crypto_backend": "OpenSSL 4.0.3 29 Sep 2026"
+  },
+  "cases": [
+    {
+      "case": "single_compromised_approver",
+      "classification": "prevention",
+      "expected": "One authority cannot meet the threshold.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "RejectedTransaction",
+        "message": "Two independent approvals are required"
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "invalid_signature",
+      "classification": "prevention",
+      "expected": "A corrupted signature blocks the posting.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "RejectedTransaction",
+        "message": "Invalid approval signature"
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "transaction_modification",
+      "classification": "prevention",
+      "expected": "Signatures for the original amount cannot authorize a new amount.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "RejectedTransaction",
+        "message": "Invalid approval signature"
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "duplicate_and_replay",
+      "classification": "prevention",
+      "expected": "A retry and a journal replay do not post again.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "first": "posted",
+        "retry": "duplicate (no balance change)",
+        "replay": "duplicate (no balance change)",
+        "posted_count": 1
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 90,
+            "bob": 60
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "ledger_tampering",
+      "classification": "detection",
+      "expected": "Reconciliation rejects a modified balance.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "AuditVerificationError",
+        "message": "Current balances differ from the trusted balance history",
+        "while_tampered": "reconciliation blocked",
+        "fixture_restored_from_backup": true
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "ledger_rollback_with_retained_checkpoint",
+      "classification": "detection",
+      "expected": "An older database fails the latest retained checkpoint.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "AuditVerificationError",
+        "message": "Audit history ends before the trusted checkpoint",
+        "while_rolled_back": "reconciliation blocked",
+        "fixture_restored_from_backup": true
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 90,
+            "bob": 60
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "ledger_and_trusted_checkpoint_rollback",
+      "classification": "unsupported",
+      "expected": "An older database with its older trusted anchor can verify.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "older trusted snapshot accepted",
+        "rolled_back_snapshot": {
+          "phases": {},
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 450,
+          "available_reserves": 300,
+          "funds_in_transit": 0,
+          "total_funds": 750
+        },
+        "fixture_restored_from_backup": true
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 90,
+            "bob": 60
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "unsupported_observed"
+    },
+    {
+      "case": "policy_downgrade",
+      "classification": "prevention",
+      "expected": "Hybrid cannot transition to a classical signature policy.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "ValueError",
+        "message": "Signature policy downgrade is forbidden"
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "incomplete_hybrid_signatures",
+      "classification": "prevention",
+      "expected": "An authority missing its PQ signature does not count.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "RejectedTransaction",
+        "message": "Invalid approval signature"
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "stale_policy",
+      "classification": "prevention",
+      "expected": "A stale writer stops after the trusted version advances.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "result": "rejected",
+        "error_type": "AuditVerificationError",
+        "message": "Configured policy version is not the trusted active version",
+        "active_version": 2,
+        "stale_version": 1
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "interrupted_settlement",
+      "classification": "recovery",
+      "expected": "Recovery posts only the missing leg and accounts for funds in transit.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "interrupted": "in_transit",
+        "recovered": "settled",
+        "retry": "settled",
+        "in_transit": {
+          "phases": {
+            "settlement": "in_transit"
+          },
+          "balances": {
+            "classical": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            },
+            "hybrid": {
+              "@vio-settlement-reserve": 120,
+              "alice": 80,
+              "bob": 50
+            },
+            "post-quantum": {
+              "@vio-settlement-reserve": 100,
+              "alice": 100,
+              "bob": 50
+            }
+          },
+          "customer_funds": 430,
+          "available_reserves": 300,
+          "funds_in_transit": 20,
+          "total_funds": 750
+        }
+      },
+      "closing": {
+        "phases": {
+          "settlement": "settled"
+        },
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 120,
+            "alice": 80,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 80,
+            "alice": 100,
+            "bob": 70
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    },
+    {
+      "case": "incompatible_migration_route",
+      "classification": "prevention",
+      "expected": "An incompatible classical-to-PQC route cannot prepare.",
+      "opening": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "actual": {
+        "incompatible_real_policies": {
+          "result": "rejected",
+          "error_type": "SettlementError",
+          "message": "Incompatible bank signature policies"
+        },
+        "simulated_gateway_after_migration": {
+          "result": "rejected",
+          "error_type": "SettlementError",
+          "message": "Simulated gateways reject this route"
+        }
+      },
+      "closing": {
+        "phases": {},
+        "balances": {
+          "classical": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "hybrid": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          },
+          "post-quantum": {
+            "@vio-settlement-reserve": 100,
+            "alice": 100,
+            "bob": 50
+          }
+        },
+        "customer_funds": 450,
+        "available_reserves": 300,
+        "funds_in_transit": 0,
+        "total_funds": 750
+      },
+      "status": "passed"
+    }
+  ]
+}
