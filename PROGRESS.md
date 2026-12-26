@@ -72,3 +72,9 @@ The audit ran with SQLite 3.50.4 and PyCA 50.0.2. The ledger uses raw signature 
 - Start with `python -m vio.dashboard` and open `http://127.0.0.1:8765`. Try an unsigned and signed payment, interrupt and recover the Maple-to-Pine settlement, verify bank checkpoints, then run the experiments and compare the recorded charts.
 
 Work ends at VIO V3.3.
+
+## V3 release acceptance
+
+- Verified the linear V1–V3 history at `ef335f8`, including the V2 security fixes. A clean Git archive installed from the declared requirements, passed `pip check`, and passed all 101 tests with NetworkX 3.7, cryptography 51.0.1 and Pytest 9.2.0 on Windows 11 x64 with Python 3.14.0 and SQLite 3.50.4.
+- Ran the four non-benchmark CLI demos and checked clean dashboard startup, payments and rejection, migration, settlement recovery and retry, checkpoints, experiments, recorded charts and reset in Chromium. The CLI banking demo conserved 2,400 units with 75 interrupted in transit. The dashboard demo conserved 750 units with 20 interrupted in transit.
+- Checked the reachable history and tracked paths for credential patterns, absolute workstation paths and generated artifacts. Reviewed the recorded benchmark statuses and conservation fields without rerunning the workloads. No release-blocking code defects were found.

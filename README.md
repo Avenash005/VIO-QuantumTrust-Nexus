@@ -2,6 +2,12 @@
 
 VIO is a local banking migration simulator. The service capability labels in `python -m vio` simulate interoperability. Separately, the protected ledger can use real Ed25519 and ML-DSA-65 for transaction approvals and checkpoints, with an independent ML-KEM-768 key establishment demo.
 
+## VIO v3 release summary
+
+The dashboard brings together three synthetic banks, independently approved payments, recoverable two-leg settlement, checkpoint verification, and controlled security experiments. Acceptance used an extracted Git archive and a fresh virtual environment on Windows 11 x64 with Python 3.14.0, SQLite 3.50.4, NetworkX 3.7, PyCA cryptography 51.0.1 with OpenSSL 4.1.1, and Pytest 9.2.0. All 101 tests, the four non-benchmark CLI demos, and the desktop and mobile Chromium dashboard checks passed. The dependency files specify supported version ranges. Use `python -m pip freeze` to capture the exact package versions resolved on a particular machine.
+
+The [recorded benchmark report](reports/v3.2-security-benchmarks.json) completed 100 postings for each signature policy. The 1,000-posting workloads were partial at 323 classical, 181 hybrid and 205 post-quantum postings. The 10,000-posting workloads were skipped. The [recorded experiments](reports/v3.2-security-experiments.json) identify rollback of both a ledger and its independently retained checkpoint as an unsupported threat. Release acceptance left the historical benchmark measurements intact.
+
 ## Run locally
 
 Use Python 3.11 or newer with SQLite 3.37 or newer. From the repository root, create and activate a virtual environment, then install the development requirements.
@@ -27,7 +33,7 @@ The demo rejects a direct gateway migration because it would break a dependency.
 
 ## Audit verification and checkpoints
 
-Each successful posting appends one audit record. Its SHA-256 digest covers a versioned, compact ASCII JSON array containing the sequence number, transaction ID, sender, recipient, integer amount and previous digest. Strings use JSON escaping and retain their exact code points. Verification checks the order, hash links, unique transaction IDs and correspondence with the transfer journal. `Ledger.verify_audit()` returns the verified sequence and digest. A verification error raises `AuditVerificationError` and the ledger leaves the stored history intact.
+Each successful posting appends one audit record. Its SHA-256 digest covers a versioned, compact ASCII JSON array containing the sequence number, transaction ID, sender, recipient, integer amount and previous digest. Protected records also bind the approval evidence. Strings use JSON escaping and retain their exact Unicode scalar values. Verification checks the order, hash links, unique transaction IDs and correspondence with the transfer journal. `Ledger.verify_audit()` returns the verified sequence and digest, plus the balance digest in protected mode. A verification error raises `AuditVerificationError` and the ledger leaves the stored history intact.
 
 **Tamper evidence** lets a verifier detect differences from trusted history. **Tamper prevention** limits who can change the database. SQLite file permissions and operational access controls provide that separate protection. Someone who controls the whole database can rewrite the journal and recompute every internal digest. Keep a signed checkpoint outside that person's modification domain to detect changes to the checkpointed prefix.
 
@@ -56,7 +62,7 @@ New databases and v1 databases with no posted transfers can start an audit chain
 
 ## Protected ledger mode
 
-Create a fresh database with a trusted `Authorization` configuration. Supply the stable ledger ID, authoritative opening balances and the ordered policy history from outside SQLite. The latest policy is active. It names three distinct Ed25519 public keys held by independent approvers. The operator must verify that the three private keys are under separate control.
+Create a fresh database with a trusted `Authorization` configuration. Supply the stable ledger ID, authoritative opening balances and the ordered policy history from outside SQLite. The latest policy is active. This example uses an Ed25519 policy with one distinct key per authority. Keep the three authorities under separate control. The signature suites used by V3 are described below.
 
 ```python
 from vio.authorization import ApprovalPolicy, Authorization
@@ -70,7 +76,7 @@ transfer = Transfer("payment-001", "a", "b", 10)
 
 Each approver reviews the same transfer and can use `sign_approval(authorization.ledger_id, policy.version, transfer, signer_id, approver_private_key)` in their own signing environment. Pass the returned `Approval` objects to `ledger.submit(transfer, approvals=(first_approval, second_approval))`, or to `submit_payment` with the same keyword. The ledger rejects a submission if any supplied approval is invalid, repeated, unknown or revoked, or if fewer than two distinct approvers signed. Each signature binds the ledger ID, policy version, signer ID, transaction ID, sender, recipient and amount. Evidence commits atomically with the transfer. `replay()` only looks up already posted transactions and cannot post a new one.
 
-Protected mode verifies current balances by applying every approved transfer in order to the trusted opening balances. A protected checkpoint signs the chain head and the derived balance digest. A sequence-zero checkpoint can attest the opening balances before the first transfer. Use the same signing and independent retention procedure described above, and pass both `authorization` and `checkpoint` when reopening. Legacy checkpoints cannot anchor protected ledgers.
+Protected mode verifies current balances by applying every approved transfer in order to the trusted opening balances. A protected checkpoint signs the chain head and the derived balance digest. A sequence-zero checkpoint can attest the opening balances before the first transfer. Use the same signing and independent retention procedure described above, and pass both `authorization` and `checkpoint` when reopening. Phase 1 chain-only checkpoints cannot anchor protected ledgers.
 
 Before changing approvers or revoking a key, retain a fresh protected checkpoint that covers every posting under the old version. Install a new, higher policy version and keep the prior policies for historical verification. Retire writers using old configuration before activating the new version. The ledger rejects superseded-policy records beyond the retained checkpoint and requires the active policy for new submissions.
 
@@ -111,8 +117,8 @@ Each leg is atomic in its own database. The coordinator serializes network write
 ## V3.2 controlled experiments and benchmarks
 
 ```powershell
-python -m vio.security_experiments --output reports/v3.2-security-experiments.json
-python -m vio.security_benchmarks --output reports/v3.2-security-benchmarks.json --budget-seconds 30
+python -m vio.security_experiments --output (Join-Path ([System.IO.Path]::GetTempPath()) 'vio-v3-live-experiments.json')
+python -m vio.security_benchmarks --output (Join-Path ([System.IO.Path]::GetTempPath()) 'vio-v3-new-benchmarks.json') --budget-seconds 30
 ```
 
 Both commands create fresh temporary synthetic databases. The fixed experiments record expected behavior, observed results, and financial reconciliation for prevention, detection, recovery and unsupported threats. The checkpoint rollback cases distinguish an older ledger rejected by the latest retained checkpoint from an older ledger accepted with its older trusted checkpoint. Backup restoration in the runner is part of the test fixture. It is separate from ledger recovery.
@@ -129,7 +135,7 @@ python -m vio.dashboard
 
 Open `http://127.0.0.1:8765` in a browser. Use `--port` to choose another loopback port. The dashboard uses Python's standard HTTP server and local HTML, CSS and JavaScript. All tabs connected to one server share its disposable synthetic session. **Reset sandbox** or a normal server shutdown discards the session databases. Dashboard actions use fixed synthetic payments and routes. The API has no key export or user-supplied database path.
 
-1. In **Payments & settlement**, try the payment without approvals, then send the authorized 10-unit Cedar payment.
+1. Start with **Reset sandbox** if the dashboard has already been used. In **Payments & settlement**, try the payment without approvals, then send the authorized 10-unit Cedar payment. Cedar’s Alice and Bob balances move from 100 and 50 to 90 and 60 units.
 2. In **Bank network**, advance Cedar's simulated capability to hybrid and then PQC. The Cedar signature policy stays Ed25519.
 3. Choose **Interrupt after debit**. The overview shows 20 units in transit. Choose **Recover settlement** twice to observe completion and the idempotent retry. The reconciled total stays at 750 units.
 4. In **Reconciliation**, verify and sign the current bank heads. Run the controlled experiments to see live results beside the separate recorded V3.2 outcomes.
