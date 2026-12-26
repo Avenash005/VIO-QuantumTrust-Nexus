@@ -64,4 +64,11 @@ The audit ran with SQLite 3.50.4 and PyCA 50.0.2. The ledger uses raw signature 
 - Posting verifies the existing history before and after each append, so total verification work grows quadratically over a workload. Hybrid and post-quantum approval evidence also uses more storage. Across four compatible routes, median settlement recovery was 21.30–23.55 ms with five trials per route, excluding coordinator reopen time.
 - The JSON reports include workload counts, latency percentiles, storage growth, verification measurements and reconciliation. The three focused tests and all 96 tests passed. Benchmark execution remains separate from the suite.
 
-Work ends at VIO V3.2.
+## VIO V3.3
+
+- Added a dark loopback-only dashboard with verified financial metrics, the three-bank network, simulated migration, protected payment and interrupted settlement demos, checkpoint verification, controlled experiments and recorded benchmark charts. The audited engine and settlement model are intact.
+- Dashboard actions use fixed inputs and disposable synthetic databases. Browser responses expose neither signing keys nor database paths. Live experiment results are separate from the checked-in V3.2 reports. Benchmark charts retain the quadratic verification cost, incomplete 1,000-transaction runs and skipped 10,000-transaction runs.
+- All five dashboard integration tests and all 101 tests passed. Headless Chrome checked desktop and mobile rendering, authorized and rejected payments, recovery and retry, checkpoint verification, live experiments, recorded chart controls and reset. The Windows HTTP handler now reads bounded POST bodies before rejecting an origin so the browser can receive the error response reliably.
+- Start with `python -m vio.dashboard` and open `http://127.0.0.1:8765`. Try an unsigned and signed payment, interrupt and recover the Maple-to-Pine settlement, verify bank checkpoints, then run the experiments and compare the recorded charts.
+
+Work ends at VIO V3.3.

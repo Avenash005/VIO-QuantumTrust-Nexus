@@ -118,3 +118,19 @@ python -m vio.security_benchmarks --output reports/v3.2-security-benchmarks.json
 Both commands create fresh temporary synthetic databases. The fixed experiments record expected behavior, observed results, and financial reconciliation for prevention, detection, recovery and unsupported threats. The checkpoint rollback cases distinguish an older ledger rejected by the latest retained checkpoint from an older ledger accepted with its older trusted checkpoint. Backup restoration in the runner is part of the test fixture. It is separate from ledger recovery.
 
 The benchmark is separate from Pytest. It requests 100, 1,000 and 10,000 postings per policy and stops each case at its time budget between transactions. Larger cases for that policy are marked unrun after a partial run. Use `--sizes` and `--budget-seconds` to select a longer run. Posting timings cover generation of two approvals and the audited bank ledger write. The report includes throughput, nearest-rank latency percentiles, closed main SQLite file growth, and a separately timed full history verification. Recovery is timed separately over fresh three-bank sandboxes on compatible routes, with coordinator reopen measured separately from settling the outstanding leg. Partial figures apply only to completed postings, and unrun cases have no measured latency or throughput.
+
+## V3.3 hackathon dashboard
+
+Install the existing project requirements, then start the dashboard from the repository root.
+
+```powershell
+python -m vio.dashboard
+```
+
+Open `http://127.0.0.1:8765` in a browser. Use `--port` to choose another loopback port. The dashboard uses Python's standard HTTP server and local HTML, CSS and JavaScript. All tabs connected to one server share its disposable synthetic session. **Reset sandbox** or a normal server shutdown discards the session databases. Dashboard actions use fixed synthetic payments and routes. The API has no key export or user-supplied database path.
+
+1. In **Payments & settlement**, try the payment without approvals, then send the authorized 10-unit Cedar payment.
+2. In **Bank network**, advance Cedar's simulated capability to hybrid and then PQC. The Cedar signature policy stays Ed25519.
+3. Choose **Interrupt after debit**. The overview shows 20 units in transit. Choose **Recover settlement** twice to observe completion and the idempotent retry. The reconciled total stays at 750 units.
+4. In **Reconciliation**, verify and sign the current bank heads. Run the controlled experiments to see live results beside the separate recorded V3.2 outcomes.
+5. In **Benchmarks**, compare recorded throughput, P95 latency, verification time and storage. Full-history verification gives a quadratic posting workload. The 1,000-transaction runs are partial and the 10,000-transaction runs were skipped. Running live experiments does not rerun or replace the benchmarks.

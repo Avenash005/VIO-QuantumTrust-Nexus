@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>VIO QuantumTrust Nexus</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true"></span><span><strong>VIO</strong><small>QuantumTrust Nexus</small></span></a>
+    <nav aria-label="Dashboard">
+      <a href="#overview" aria-current="location">Overview</a>
+      <a href="#network">Bank network</a>
+      <a href="#payments">Payments &amp; settlement</a>
+      <a href="#reconciliation">Reconciliation</a>
+      <a href="#experiments">Security experiments</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#limitations">Security limitations</a>
+    </nav>
+    <div class="sidebar-footer"><span class="dot"></span><span>Synthetic workspace</span><small>V3.3</small></div>
+  </aside>
+
+  <main id="overview" class="workspace">
+    <header class="topbar">
+      <div class="location"><span>Workspace</span><span aria-hidden="true">/</span><strong>Banking sandbox</strong></div>
+      <div class="top-actions"><span class="connection" id="connection"><span class="dot"></span>Connecting</span><button class="button button-quiet" data-action="reset">Reset sandbox</button></div>
+    </header>
+
+    <div class="content">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot"></span> VIO V3.3 <span class="eyebrow-divider"></span> HACKATHON DASHBOARD</p>
+          <h1 id="page-title">QuantumTrust Nexus</h1>
+          <p>Explore protected payments across three banks, recover an interrupted settlement, and compare recorded security benchmarks.</p>
+          <div class="hero-actions"><a class="button button-primary" href="#payments">Open payment console <span aria-hidden="true">↘</span></a><a class="button button-quiet" href="#benchmarks">View benchmarks</a></div>
+        </div>
+        <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><b></b><em></em><em></em><em></em></div>
+      </section>
+
+      <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+      <section class="metrics" aria-label="Verified metrics">
+        <article class="metric"><span>Bank ledgers <small>LIVE</small></span><strong id="metric-banks">—</strong><p>Independent signature policies</p></article>
+        <article class="metric"><span>Reconciled funds <small>LIVE</small></span><strong id="metric-funds">—</strong><p>Synthetic units across the network</p></article>
+        <article class="metric"><span>Funds in transit <small>LIVE</small></span><strong id="metric-transit">—</strong><p>Debited funds awaiting credit</p></article>
+        <article class="metric"><span>Supported cases <small class="recorded">RECORDED</small></span><strong id="metric-experiments">—</strong><p id="metric-experiment-note">V3.2 security report</p></article>
+      </section>
+
+      <div class="split network-layout" id="network">
+        <section class="panel network-panel" aria-labelledby="network-title">
+          <header class="panel-header"><div><h2 id="network-title">Bank network</h2><p>Verified journals and compatible settlement routes</p></div><span class="chip chip-live">LIVE SANDBOX</span></header>
+          <div class="network-map" id="network-map" aria-live="polite"></div>
+          <footer class="panel-footer"><span class="route-key"><i></i> Compatible route</span><span id="network-rejection">Direct classical ↔ PQC route blocked</span></footer>
+        </section>
+        <section class="panel" aria-labelledby="migration-title">
+          <header class="panel-header"><div><h2 id="migration-title">Migration simulator</h2><p>Cedar service capabilities</p></div><span class="chip">SIMULATED</span></header>
+          <ol class="migration" id="migration-stages"></ol>
+          <p class="panel-note" id="migration-note">Cedar’s signing policy remains Ed25519 throughout the simulation.</p>
+          <button class="button button-quiet panel-button" data-action="migrate">Advance simulated migration <span aria-hidden="true">→</span></button>
+        </section>
+      </div>
+
+      <div class="split" id="payments">
+        <section class="panel" aria-labelledby="payment-title">
+          <header class="panel-header"><div><h2 id="payment-title">Payment console</h2><p>Cedar · Alice to Bob</p></div><span class="chip chip-live">LIVE</span></header>
+          <div class="payment-amount"><strong>10</strong><span>synthetic units</span></div>
+          <p class="panel-note">Use two independent approvals, or submit the same payment without approvals to see it rejected.</p>
+          <div class="actions"><button class="button button-primary" data-action="send-payment">Send authorized payment</button><button class="button button-quiet" data-action="reject-payment">Try without approvals</button></div>
+          <p class="action-result" id="payment-result" aria-live="polite"></p>
+        </section>
+        <section class="panel" aria-labelledby="settlement-title">
+          <header class="panel-header"><div><h2 id="settlement-title">Settlement recovery</h2><p>Maple to Pine · 20 synthetic units</p></div><span class="chip" id="settlement-status">READY</span></header>
+          <ol class="settlement-steps" id="settlement-stages"></ol>
+          <p class="panel-note">Stop after Maple’s debit, then resume from the independently verified journals.</p>
+          <div class="actions"><button class="button button-quiet" data-action="interrupt-settlement">Interrupt after debit</button><button class="button button-primary" data-action="recover-settlement">Recover settlement</button></div>
+          <p class="action-result" id="settlement-result" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <section class="panel" id="reconciliation" aria-labelledby="reconciliation-title">
+        <header class="panel-header"><div><h2 id="reconciliation-title">Reconciliation &amp; checkpoints</h2><p>Verified balances and independently signed audit heads</p></div><button class="button button-quiet" data-action="verify-checkpoints">Verify &amp; sign current heads</button></header>
+        <div class="recon-summary" id="recon-summary"></div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Bank</th><th scope="col">Alice</th><th scope="col">Bob</th><th scope="col">Reserve</th><th scope="col">Entries</th><th scope="col">Trusted checkpoint</th></tr></thead><tbody id="recon-rows"></tbody></table></div>
+        <p class="action-result" id="checkpoint-result" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" id="experiments" aria-labelledby="experiment-title">
+        <header class="panel-header"><div><h2 id="experiment-title">Security experiments</h2><p>Expected behavior, observed outcomes and fund reconciliation</p></div><button class="button button-primary" data-action="run-experiments">Run live experiments</button></header>
+        <div class="section-toolbar"><div class="segmented" aria-label="Experiment source"><button type="button" data-source="recorded" aria-pressed="true">Recorded V3.2</button><button type="button" data-source="live" aria-pressed="false">Live run</button></div><span id="experiment-summary" aria-live="polite"></span></div>
+        <div id="experiment-list" class="experiment-list"></div>
+      </section>
+
+      <section class="panel" id="benchmarks" aria-labelledby="benchmark-title">
+        <header class="panel-header"><div><h2 id="benchmark-title">Policy benchmarks</h2><p>Recorded V3.2 measurements · 100 posted transactions per policy</p></div><span class="chip chip-recorded">RECORDED</span></header>
+        <div class="section-toolbar"><div class="segmented" aria-label="Benchmark metric"><button type="button" data-metric="throughput" aria-pressed="true">Throughput</button><button type="button" data-metric="latency" aria-pressed="false">P95 latency</button><button type="button" data-metric="verify" aria-pressed="false">Verification</button><button type="button" data-metric="storage" aria-pressed="false">Storage</button></div><span id="benchmark-unit"></span></div>
+        <div id="benchmark-chart" class="chart" aria-live="polite"></div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Signature policy</th><th scope="col">100 requested</th><th scope="col">1,000 requested</th><th scope="col">10,000 requested</th></tr></thead><tbody id="benchmark-rows"></tbody></table></div>
+        <p class="panel-note" id="benchmark-hardware"></p>
+      </section>
+
+      <div class="split" id="limitations">
+        <section class="panel" aria-labelledby="limitations-title">
+          <header class="panel-header"><div><h2 id="limitations-title">Security limitations</h2><p>Trust and workload boundaries</p></div></header>
+          <ul class="limits">
+            <li><strong>Checkpoint custody.</strong> Rolling back both the database and the latest trusted checkpoint can make older history verify. Protect checkpoints and signing keys independently.</li>
+            <li><strong>Settlement boundary.</strong> Each bank commits locally. The coordinator recovers one outstanding settlement at a time and relies on trusted ledger write access.</li>
+            <li><strong>Verification cost.</strong> Every posting scans the existing history before and after the append. Total verification work grows quadratically. The 1,000-transaction runs were partial and the 10,000-transaction runs were skipped.</li>
+            <li><strong>Demo scope.</strong> Payments use real signature checks on synthetic data. Service migration only changes simulated capability labels. The sandbox has no production readiness or FIPS certification claim.</li>
+          </ul>
+        </section>
+        <section class="panel" aria-labelledby="activity-title">
+          <header class="panel-header"><div><h2 id="activity-title">Session activity</h2><p>Outcomes from this sandbox</p></div><span class="chip chip-live">LIVE</span></header>
+          <ol class="activity" id="activity-list"></ol>
+        </section>
+      </div>
+      <footer class="page-footer">VIO QuantumTrust Nexus · V3.3 <span>Local synthetic banking sandbox</span></footer>
+    </div>
+  </main>
+</body>
+</html>
